@@ -1,0 +1,30 @@
+<?php
+
+return [
+    'wolf-gallery.controller.album' => [
+        'class' => \Wolf\Gallery\Controller\AlbumController::class,
+    ],
+    'wolf-gallery.controller.item' => [
+        'class' => \Wolf\Gallery\Controller\ItemController::class,
+    ],
+    'wolf-gallery.repository.album' => [
+        'class' => \Wolf\Gallery\Entity\Repository\AlbumRepository::class,
+    ],
+    'wolf-gallery.repository.item' => [
+        'class' => \Wolf\Gallery\Entity\Repository\ItemRepository::class,
+    ],
+    'wolf-gallery.use_case.import-items' => [
+        'class' => \Wolf\Gallery\UseCase\ImportItemsUseCase::class,
+        'arguments' => ['@wolf.entity.manager'],
+        'tags' => [['name' => 'use_case', 'value' => 'wolf-gallery.import-items']],
+        'shared' => false,
+    ],
+    'wolf-gallery.media.storage' => [
+        'class' => \Wolf\Gallery\MediaStorage::class,
+    ],
+    'wolf-gallery.blocks.albums' => [
+        'class' => \Wolf\Gallery\Block\Albums::class,
+        'arguments' => ['@wolf.entity.manager'],
+        'shared' => false,
+    ],
+];

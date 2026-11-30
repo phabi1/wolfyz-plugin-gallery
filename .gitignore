@@ -1,0 +1,6 @@
+/node_modules/
+/vendor/
+/build/
+/dist/
+/cache/
+composer.lock

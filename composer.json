@@ -1,0 +1,14 @@
+{
+    "name": "wolf/gallery",
+    "autoload": {
+        "psr-4": {
+            "Wolf\\Gallery\\": "inc/"
+        }
+    },
+    "authors": [
+        {
+            "name": "phabi1"
+        }
+    ],
+    "require": {}
+}
