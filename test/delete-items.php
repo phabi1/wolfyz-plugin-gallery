@@ -79,7 +79,7 @@ namespace {
     $base = 'https://files.test/gallery/';
     $files = new GalleryTestFilesClient();
     $em = new DeleteTestEntityManager();
-    $useCase = new \Wolf\Gallery\UseCase\DeleteItemsUseCase($em, new \Wolf\Gallery\MediaStorage($files));
+    $useCase = new \Wolf\Gallery\UseCase\DeleteItemsUseCase($em, new \Wolf\Gallery\MediaCleaner($em, new \Wolf\Gallery\MediaStorage($files)));
     $item = fn ($id, $album, $media, $thumbnail = '') => ['id' => $id, 'album_id' => $album, 'media_url' => $media, 'thumbnail_url' => $thumbnail];
 
     foreach (['albums/7/a.jpg', 'albums/7/b.jpg', 'albums/7/shared.jpg', 'albums/7/cover.jpg', 'albums/7/v.mp4', 'albums/7/poster.jpg', 'albums/8/c.jpg', 'albums/8/cover.jpg'] as $key) {

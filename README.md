@@ -95,7 +95,8 @@ browser sends `PUT` requests). Without configuration, uploads and imports
 answer 503.
 
 Deleting an item deletes its media (and its poster); deleting an album deletes
-its items, their media and its cover. A media still used by another item or as
+its items, their media and its cover. Saving an item whose photo was replaced
+(or whose URL changed) deletes the previous media. A media still used by another item or as
 an album cover is kept, external URLs (YouTube...) are left alone, and only
 media of the album itself are touched (`albums/{album_id}/` or the former
 `wolf-gallery/{album_id}/` folder). When the storage refuses a deletion, the

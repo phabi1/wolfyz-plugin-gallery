@@ -5,25 +5,23 @@ namespace Wolf\Gallery\UseCase;
 use Wolf\Core\Entity\EntityManager;
 use Wolf\Core\Entity\EntityRepositoryInterface;
 use Wolf\Core\UseCase\UseCaseInterface;
-use Wolf\Gallery\MediaStorage;
+use Wolf\Gallery\MediaCleaner;
 
 /**
  * Deletes one item of an album (item_id given), or a whole album with its
- * items, then the media they stored: objects of the album in the files
- * service or former local files. A media still used by another item or by an
- * album cover is kept; external URLs (YouTube...) are left alone.
+ * items, then the media they no longer use (see MediaCleaner).
  */
 class DeleteItemsUseCase implements UseCaseInterface
 {
     private EntityRepositoryInterface $albums;
     private EntityRepositoryInterface $items;
-    private MediaStorage $mediaStorage;
+    private MediaCleaner $mediaCleaner;
 
-    public function __construct(EntityManager $entityManager, MediaStorage $mediaStorage)
+    public function __construct(EntityManager $entityManager, MediaCleaner $mediaCleaner)
     {
         $this->albums = $entityManager->getRepository('wolf-gallery.album');
         $this->items = $entityManager->getRepository('wolf-gallery.item');
-        $this->mediaStorage = $mediaStorage;
+        $this->mediaCleaner = $mediaCleaner;
     }
 
     /**
@@ -59,28 +57,6 @@ class DeleteItemsUseCase implements UseCaseInterface
             $this->albums->delete($albumId);
         }
 
-        $result = ['deleted' => count($items), 'media_deleted' => 0, 'media_errors' => 0];
-        foreach (array_unique(array_filter($urls, 'is_string')) as $url) {
-            if ($url === '' || $this->isUsed($url)) {
-                continue;
-            }
-            $deleted = $this->mediaStorage->deleteUploaded($url, $albumId);
-            if ($deleted === true) {
-                $result['media_deleted']++;
-            } elseif ($deleted->get_error_code() !== 'wolf_gallery_invalid_media_url') {
-                // The item is gone; the media stays as an orphan in the storage.
-                $result['media_errors']++;
-                error_log('wolf-gallery: media not deleted (' . $url . '): ' . $deleted->get_error_message());
-            }
-        }
-
-        return $result;
-    }
-
-    private function isUsed(string $url): bool
-    {
-        return (bool) $this->items->find(['media_url' => ['eq' => $url]], ['limit' => 1])
-            || (bool) $this->items->find(['thumbnail_url' => ['eq' => $url]], ['limit' => 1])
-            || (bool) $this->albums->find(['cover_url' => ['eq' => $url]], ['limit' => 1]);
+        return ['deleted' => count($items)] + $this->mediaCleaner->deleteUnused($urls, $albumId);
     }
 }

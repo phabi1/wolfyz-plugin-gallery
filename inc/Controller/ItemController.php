@@ -15,6 +15,28 @@ class ItemController extends EntityController
         return $request->get_method() === 'GET' || current_user_can('manage_options');
     }
 
+    /**
+     * Updates the item of the album; a media it no longer uses (photo
+     * replaced, URL changed) is deleted.
+     */
+    public function updateAction($request)
+    {
+        $albumId = (int) $request->get_param('album_id');
+        $items = $this->getService('wolf.entity.manager')->getRepository('wolf-gallery.item');
+        $before = $items->findById((int) $this->getIdentifierValue($request));
+        if (!$before || (int) $before->album_id !== $albumId) {
+            return new \WP_Error('wolf_gallery_item_not_found', 'Item introuvable.', ['status' => 404]);
+        }
+
+        $item = parent::updateAction($request);
+        $this->getService('wolf-gallery.media.cleaner')->deleteUnused(
+            [$before->media_url ?? '', $before->thumbnail_url ?? ''],
+            $albumId
+        );
+
+        return $item;
+    }
+
     /** Deletes the item of the album and its media. */
     public function deleteAction($request)
     {

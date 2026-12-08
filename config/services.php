@@ -21,12 +21,17 @@ return [
     ],
     'wolf-gallery.use_case.delete-items' => [
         'class' => \Wolf\Gallery\UseCase\DeleteItemsUseCase::class,
-        'arguments' => ['@wolf.entity.manager', '@wolf-gallery.media.storage'],
+        'arguments' => ['@wolf.entity.manager', '@wolf-gallery.media.cleaner'],
         'tags' => [['name' => 'use_case', 'value' => 'wolf-gallery.delete-items']],
         'shared' => false,
     ],
     'wolf-gallery.media.storage' => [
         'class' => \Wolf\Gallery\MediaStorage::class,
+    ],
+    'wolf-gallery.media.cleaner' => [
+        'class' => \Wolf\Gallery\MediaCleaner::class,
+        'arguments' => ['@wolf.entity.manager', '@wolf-gallery.media.storage'],
+        'shared' => false,
     ],
     'wolf-gallery.blocks' => [
         'class' => \Wolf\Gallery\Blocks::class,
