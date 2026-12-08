@@ -5,6 +5,7 @@ namespace Wolf\Gallery;
 use Wolf\Core\Di\ContainerAwareInterface;
 use Wolf\Core\Di\ContainerAwareTrait;
 use Wolf\Core\Plugin;
+use Wolf\Core\Rest\Routes;
 
 class Api implements ContainerAwareInterface
 {
@@ -77,7 +78,9 @@ class Api implements ContainerAwareInterface
          */
         $routesHelper = $this->getContainer()->get('wolf.rest.routes');
 
-        $routesHelper->createRoutes('wolf-gallery/v1', 'albums', $albumController);
-        $routesHelper->createRoutes('wolf-gallery/v1', 'albums/(?P<album_id>\d+)/items', $itemController);
+        // No bulk routes: the admin does not use them.
+        $actions = ['actions' => Routes::ROUTE_ITEMS | Routes::ROUTE_ITEM | Routes::ROUTE_CREATE | Routes::ROUTE_UPDATE | Routes::ROUTE_DELETE];
+        $routesHelper->createRoutes('wolf-gallery/v1', 'albums', $albumController, $actions);
+        $routesHelper->createRoutes('wolf-gallery/v1', 'albums/(?P<album_id>\d+)/items', $itemController, $actions);
     }
 }

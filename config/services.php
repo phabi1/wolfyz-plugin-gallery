@@ -19,6 +19,12 @@ return [
         'tags' => [['name' => 'use_case', 'value' => 'wolf-gallery.import-items']],
         'shared' => false,
     ],
+    'wolf-gallery.use_case.delete-items' => [
+        'class' => \Wolf\Gallery\UseCase\DeleteItemsUseCase::class,
+        'arguments' => ['@wolf.entity.manager', '@wolf-gallery.media.storage'],
+        'tags' => [['name' => 'use_case', 'value' => 'wolf-gallery.delete-items']],
+        'shared' => false,
+    ],
     'wolf-gallery.media.storage' => [
         'class' => \Wolf\Gallery\MediaStorage::class,
     ],

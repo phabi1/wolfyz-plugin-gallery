@@ -8,6 +8,8 @@ class GalleryTestFilesClient extends \Wolf\Gallery\Files\FilesClient
     /** @var array<string, array{body: string, content_type: string}> */
     public array $objects = [];
     public bool $failPut = false;
+    /** @var string[] keys whose deletion the service refuses */
+    public array $failDelete = [];
 
     public function __construct(bool $configured = true)
     {
@@ -26,6 +28,9 @@ class GalleryTestFilesClient extends \Wolf\Gallery\Files\FilesClient
 
     public function delete(string $key)
     {
+        if (in_array($key, $this->failDelete, true)) {
+            return new \WP_Error('wolf_gallery_files_error', 'Refused');
+        }
         unset($this->objects[$key]);
 
         return ['success' => true, 'deleted' => true];

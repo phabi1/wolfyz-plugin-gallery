@@ -94,6 +94,17 @@ the constants). `http.cors_allowed_origins` must accept the site origin (the
 browser sends `PUT` requests). Without configuration, uploads and imports
 answer 503.
 
+Deleting an item deletes its media (and its poster); deleting an album deletes
+its items, their media and its cover. A media still used by another item or as
+an album cover is kept, external URLs (YouTube...) are left alone, and only
+media of the album itself are touched (`albums/{album_id}/` or the former
+`wolf-gallery/{album_id}/` folder). When the storage refuses a deletion, the
+item is deleted anyway and the error is logged (`wolf-gallery: media not
+deleted`).
+
+The REST routes of albums and items are readable by everyone; creating,
+updating and deleting require `manage_options`.
+
 `inc/Files/Signer.php` is a copy of `App\Security\Signer` of the files
 application: keep them identical.
 
@@ -140,6 +151,8 @@ docker compose -f ../../../../docker/docker-compose.yml exec -T wordpress \
 	php /var/www/html/wp-content/plugins/wolf-gallery/test/import-controller.php
 docker compose -f ../../../../docker/docker-compose.yml exec -T wordpress \
 	php /var/www/html/wp-content/plugins/wolf-gallery/test/import-items.php
+docker compose -f ../../../../docker/docker-compose.yml exec -T wordpress \
+	php /var/www/html/wp-content/plugins/wolf-gallery/test/delete-items.php
 ```
 
 These checks use temporary archives, simulated album persistence and an

@@ -9,6 +9,23 @@ class ItemController extends EntityController
 {
     protected $entityName = 'wolf-gallery.item';
 
+    /** Items are public; only administrators change them. */
+    public function permissionsCheck($request)
+    {
+        return $request->get_method() === 'GET' || current_user_can('manage_options');
+    }
+
+    /** Deletes the item of the album and its media. */
+    public function deleteAction($request)
+    {
+        $result = $this->getService('wolf.use-case.bus')->execute('wolf-gallery.delete-items', [
+            'album_id' => (int) $request->get_param('album_id'),
+            'item_id' => (int) $this->getIdentifierValue($request),
+        ]);
+
+        return is_wp_error($result) ? $result : ['success' => true] + $result;
+    }
+
     public function importPermissionsCheck($request)
     {
         return current_user_can('manage_options') && current_user_can('upload_files');
