@@ -124,13 +124,16 @@ $html = renderGalleryBlock('albums');
 checkBlock(strpos($html, 'photo.jpg') !== false && strpos($html, '<video controls') !== false, 'Selected album media in albums block');
 checkBlock(strpos($html, 'other.jpg') === false, 'Selected album excludes other album items');
 checkBlock(strpos($html, 'href="/galerie/?lang=fr"') !== false && strpos($html, 'Tous les albums') !== false, 'Return link preserves other parameters');
-checkBlock(array_key_exists('limit', $manager->items->lastOptions) && $manager->items->lastOptions['limit'] === null, 'Selected album has no item limit');
+checkBlock(strpos($html, 'wolf-gallery-block-load-more') === false, 'Small album has no load-more button');
 for ($index = 100; $index < 205; $index++) {
     $manager->items->records[$index] = (object) ['id' => $index, 'album_id' => 7, 'title' => 'Extra ' . $index, 'description' => '', 'item_type' => 'photo', 'media_url' => 'https://example.test/extra-' . $index . '.jpg', 'thumbnail_url' => '', 'sort_order' => $index];
 }
 $html = renderGalleryBlock('albums', ['limit' => 1]);
-checkBlock(substr_count($html, 'class="wolf-gallery-block-card"') === 107, 'All items shown beyond one hundred');
-checkBlock(strpos($html, 'extra-204.jpg') !== false, 'Last item is included');
+checkBlock(substr_count($html, 'class="wolf-gallery-block-card"') === 50, 'First batch of fifty items');
+checkBlock($manager->items->lastOptions['limit'] === 51 && $manager->items->lastOptions['offset'] === 0, 'Batch query looks one item ahead');
+checkBlock(strpos($html, 'wolf-gallery-block-load-more') !== false && strpos($html, 'data-offset="50"') !== false, 'Load-more button for the next batch');
+checkBlock(strpos($html, '/items/batch') !== false, 'Load-more endpoint');
+checkBlock(strpos($html, 'extra-204.jpg') === false, 'Later items wait for load-more');
 foreach (range(100, 204) as $index) {
     unset($manager->items->records[$index]);
 }

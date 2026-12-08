@@ -62,6 +62,17 @@ docker compose -f ../../../../docker/docker-compose.yml exec -T wordpress \
 	php /var/www/html/wp-content/plugins/wolf-gallery/test/blocks.php
 ```
 
+## Multiple files
+
+The "Plusieurs fichiers" tab of the item dialog (the default one) sends several
+photos and videos one after another, each through the upload endpoint, then
+creates its item, titled after the file name. One progress bar counts the
+items done ("12 / 40"), another shows the bytes of the current file. A file
+that is rejected (format, size) or fails is listed and the batch goes on;
+"Arrêter" aborts the current upload and keeps the items already created.
+Limits: 25 MiB per photo, the WordPress/PHP upload size per video. The ZIP
+import also shows the upload progress of the archive.
+
 ## ZIP Import
 
 The item dialog accepts photo file uploads, video links or a ZIP containing

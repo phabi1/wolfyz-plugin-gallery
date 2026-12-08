@@ -15,15 +15,15 @@ return [
     ],
     'wolf-gallery.use_case.import-items' => [
         'class' => \Wolf\Gallery\UseCase\ImportItemsUseCase::class,
-        'arguments' => ['@wolf.entity.manager'],
+        'arguments' => ['@wolf.entity.manager', '@wolf-gallery.media.storage'],
         'tags' => [['name' => 'use_case', 'value' => 'wolf-gallery.import-items']],
         'shared' => false,
     ],
     'wolf-gallery.media.storage' => [
         'class' => \Wolf\Gallery\MediaStorage::class,
     ],
-    'wolf-gallery.blocks.albums' => [
-        'class' => \Wolf\Gallery\Block\Albums::class,
+    'wolf-gallery.blocks' => [
+        'class' => \Wolf\Gallery\Blocks::class,
         'arguments' => ['@wolf.entity.manager'],
         'shared' => false,
     ],

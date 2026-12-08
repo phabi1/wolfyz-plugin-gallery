@@ -159,3 +159,76 @@
 		padding: 16px;
 	}
 }
+
+.wolf-gallery-batch-upload {
+	display: block;
+	margin: 8px 0 12px;
+}
+
+.wolf-gallery-batch-summary {
+	margin: 0 0 12px;
+	color: #50575e;
+}
+
+.wolf-gallery-batch {
+	margin: 0 0 16px;
+}
+
+.wolf-gallery-progress {
+	margin: 0 0 12px;
+}
+
+.wolf-gallery-progress-label {
+	display: flex;
+	justify-content: space-between;
+	gap: 12px;
+	margin-bottom: 4px;
+	font-size: 13px;
+}
+
+.wolf-gallery-progress-label span:first-child {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	font-weight: 600;
+}
+
+.wolf-gallery-progress-label span:last-child {
+	flex-shrink: 0;
+	color: #50575e;
+	font-variant-numeric: tabular-nums;
+}
+
+.wolf-gallery-progress-track {
+	position: relative;
+	height: 8px;
+	overflow: hidden;
+	border-radius: 4px;
+	background: #dcdcde;
+}
+
+.wolf-gallery-progress-fill {
+	height: 100%;
+	background: var(--wp-admin-theme-color, #2271b1);
+	transition: width 0.2s ease-out;
+}
+
+.wolf-gallery-progress-track.is-indeterminate .wolf-gallery-progress-fill {
+	position: absolute;
+	width: 30%;
+	animation: wolf-gallery-progress-slide 1.2s ease-in-out infinite;
+}
+
+@keyframes wolf-gallery-progress-slide {
+	from { left: -30%; }
+	to { left: 100%; }
+}
+
+.wolf-gallery-batch-errors {
+	max-height: 160px;
+	overflow: auto;
+	margin: 8px 0 0;
+	padding-left: 18px;
+	list-style: disc;
+	color: #8a2424;
+}

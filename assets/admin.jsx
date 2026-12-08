@@ -1,7 +1,8 @@
-import { render, useEffect, useState } from '@wordpress/element';
+import { render, useEffect, useRef, useState } from '@wordpress/element';
 import { Button, Notice } from '@wordpress/components';
 import AlbumList from './components/album-list';
 import AlbumEditor from './components/album-editor';
+import { PHOTO_PATTERN, VIDEO_PATTERN, formatSize } from './components/upload-progress';
 
 const api = window.WolfGalleryApi;
 const pageUrl = new URL(window.location.href);
@@ -50,6 +51,10 @@ function App() {
     const [importFile, setImportFile] = useState(null);
     const [importingItems, setImportingItems] = useState(false);
     const [importResult, setImportResult] = useState(null);
+    const [importProgress, setImportProgress] = useState(null);
+    const [batchFiles, setBatchFiles] = useState([]);
+    const [batch, setBatch] = useState(null);
+    const batchStop = useRef(null);
     const [loadingAlbums, setLoadingAlbums] = useState(true);
     const [loadingItems, setLoadingItems] = useState(false);
     const [savingAlbum, setSavingAlbum] = useState(false);
@@ -174,12 +179,15 @@ function App() {
         resetItemForm();
         setImportFile(null);
         setImportResult(null);
+        setImportProgress(null);
+        setBatchFiles([]);
+        setBatch(null);
         setNotice(null);
         setItemDialogOpen(true);
     }
 
     function closeItemDialog() {
-        if (savingItem || importingItems) {
+        if (savingItem || importingItems || (batch && batch.running)) {
             return;
         }
         resetItemForm();
@@ -203,7 +211,12 @@ function App() {
         setImportingItems(true);
         setImportResult(null);
         setNotice(null);
-        api.importItems(selectedAlbumId, importFile)
+        setImportProgress({ name: importFile.name, loaded: 0, total: importFile.size, processing: false });
+        api.importItems(selectedAlbumId, importFile, {
+            onProgress: function (loaded, total, finished) {
+                setImportProgress({ name: importFile.name, loaded: loaded, total: total || importFile.size, processing: !!finished });
+            },
+        })
             .then(function (result) {
                 setImportResult(result);
                 setImportFile(null);
@@ -216,7 +229,108 @@ function App() {
             .catch(handleError)
             .finally(function () {
                 setImportingItems(false);
+                setImportProgress(null);
             });
+    }
+
+    function stopBatch() {
+        if (batchStop.current) {
+            batchStop.current.abort();
+        }
+        setBatch(function (current) {
+            return current ? { ...current, stopping: true } : current;
+        });
+    }
+
+    // Sends the selected files one after another: upload with byte progress,
+    // then item creation. A failure is listed and the batch goes on; stopping
+    // aborts the current upload and keeps the items already created.
+    async function submitBatch() {
+        if (!selectedAlbumId || !batchFiles.length || (batch && batch.running)) {
+            return;
+        }
+        const config = window.WolfGalleryAdmin;
+        const albumId = selectedAlbumId;
+        const stop = new AbortController();
+        batchStop.current = stop;
+        const progress = { total: batchFiles.length, done: 0, created: 0, failed: [], current: null, running: true, stopped: false, stopping: false };
+        const publish = function () {
+            setBatch(function (current) {
+                return { ...progress, stopping: !!(current && current.stopping) };
+            });
+        };
+        setNotice(null);
+        publish();
+
+        for (let index = 0; index < batchFiles.length; index++) {
+            if (stop.signal.aborted) {
+                break;
+            }
+            const file = batchFiles[index];
+            const isPhoto = PHOTO_PATTERN.test(file.name);
+            const isVideo = VIDEO_PATTERN.test(file.name);
+            const maxBytes = isPhoto ? config.photoMaxBytes : config.videoMaxBytes;
+            if (!isPhoto && !isVideo) {
+                progress.failed.push({ file: file.name, message: 'Format non pris en charge (photos JPG, PNG, GIF, WebP, AVIF ou vidéos MP4, MOV, WebM, OGV).' });
+                progress.done++;
+                publish();
+                continue;
+            }
+            if (file.size > maxBytes) {
+                progress.failed.push({ file: file.name, message: 'Fichier trop volumineux (' + formatSize(maxBytes) + ' maximum).' });
+                progress.done++;
+                publish();
+                continue;
+            }
+
+            progress.current = { name: file.name, loaded: 0, total: file.size, processing: false };
+            publish();
+            let media = null;
+            try {
+                media = await api.uploadPhoto(albumId, file, {
+                    signal: stop.signal,
+                    onProgress: function (loaded, total, finished) {
+                        progress.current = { name: file.name, loaded: finished ? file.size : loaded, total: total && !finished ? total : file.size, processing: !!finished };
+                        publish();
+                    },
+                });
+                await api.createItem(albumId, {
+                    item_type: media.item_type || (isPhoto ? 'photo' : 'video'),
+                    title: file.name.replace(/\.[^.]+$/, '').replace(/[-_]+/g, ' ').trim() || file.name,
+                    description: '',
+                    media_url: media.media_url,
+                    thumbnail_url: media.thumbnail_url || '',
+                    sort_order: itemTotal + index,
+                });
+                progress.created++;
+                progress.done++;
+            } catch (error) {
+                if (stop.signal.aborted && !media) {
+                    break;
+                }
+                progress.failed.push({ file: file.name, message: (error && error.message) || 'Échec de l’envoi.' });
+                progress.done++;
+                if (media && media.media_url) {
+                    await api.deletePhoto(albumId, media.media_url).catch(function () {});
+                }
+            }
+            progress.current = null;
+            publish();
+        }
+
+        batchStop.current = null;
+        progress.current = null;
+        progress.running = false;
+        progress.stopped = stop.signal.aborted;
+        setBatch({ ...progress });
+        setBatchFiles([]);
+        if (progress.created) {
+            if (itemPage !== 1) {
+                setItemPage(1);
+            } else {
+                loadItems(albumId);
+            }
+        }
     }
 
     function submitAlbum() {
@@ -448,6 +562,13 @@ function App() {
             setImportFile={setImportFile}
             importingItems={importingItems}
             importResult={importResult}
+            importProgress={importProgress}
+            batchFiles={batchFiles}
+            setBatchFiles={setBatchFiles}
+            batch={batch}
+            submitBatch={submitBatch}
+            stopBatch={stopBatch}
+            videoMaxBytes={window.WolfGalleryAdmin.videoMaxBytes}
             submitImport={submitImport}
             items={items}
             loadingAlbum={loadingAlbum}

@@ -13,6 +13,7 @@ import {
     TextareaControl,
     TabPanel,
 } from '@wordpress/components';
+import { BatchUpload, FileProgress } from './upload-progress';
 
 export default function AlbumEditor({
     selectedAlbumId,
@@ -33,6 +34,13 @@ export default function AlbumEditor({
     setImportFile,
     importingItems,
     importResult,
+    importProgress,
+    batchFiles,
+    setBatchFiles,
+    batch,
+    submitBatch,
+    stopBatch,
+    videoMaxBytes,
     submitImport,
     items,
     loadingAlbum,
@@ -62,6 +70,8 @@ export default function AlbumEditor({
         setPhotoPreview(url);
         return () => URL.revokeObjectURL(url);
     }, [photoFile]);
+    const batchRunning = !!(batch && batch.running);
+    const busy = savingItem || importingItems || batchRunning;
 
     return (
         <div className="wolf-gallery-admin">
@@ -174,18 +184,30 @@ export default function AlbumEditor({
                 <Modal
                     title={itemForm.id ? 'Modifier un item' : 'Ajouter des items'}
                     onRequestClose={closeItemDialog}
-                    isDismissible={!savingItem && !importingItems}
-                    shouldCloseOnEsc={!savingItem && !importingItems}
-                    shouldCloseOnClickOutside={!savingItem && !importingItems}
+                    isDismissible={!busy}
+                    shouldCloseOnEsc={!busy}
+                    shouldCloseOnClickOutside={!busy}
                     size="medium"
                 >
                     {notice}
                     <fieldset className="wolf-gallery-fields" disabled={savingItem || importingItems}>
-                        <TabPanel tabs={itemForm.id ? [{ name: 'manual', title: 'Item' }] : [
-                            { name: 'manual', title: 'Photo ou video' },
-                            { name: 'zip', title: 'Import ZIP' },
+                        <TabPanel initialTabName={itemForm.id ? 'manual' : 'batch'} tabs={itemForm.id ? [{ name: 'manual', title: 'Item' }] : [
+                            { name: 'batch', title: 'Plusieurs fichiers', disabled: importingItems || savingItem },
+                            { name: 'manual', title: 'Photo ou video', disabled: batchRunning || importingItems },
+                            { name: 'zip', title: 'Import ZIP', disabled: batchRunning || savingItem },
                         ]}>
-                            {(tab) => tab.name === 'zip' ? (
+                            {(tab) => tab.name === 'batch' ? (
+                                <BatchUpload
+                                    files={batchFiles}
+                                    setFiles={setBatchFiles}
+                                    batch={batch}
+                                    photoMaxBytes={photoMaxBytes}
+                                    videoMaxBytes={videoMaxBytes}
+                                    onStart={submitBatch}
+                                    onStop={stopBatch}
+                                    onClose={closeItemDialog}
+                                />
+                            ) : tab.name === 'zip' ? (
                                 <form onSubmit={(event) => { event.preventDefault(); submitImport(); }}>
                                     <label htmlFor="wolf-gallery-archive">Archive ZIP ({Math.floor(importMaxBytes / 1024 / 1024)} Mo maximum)</label>
                                     <input
@@ -196,6 +218,7 @@ export default function AlbumEditor({
                                         accept=".zip,application/zip"
                                         onChange={(event) => setImportFile(event.target.files[0] || null)}
                                     />
+                                    {importProgress ? <div role="status" aria-live="polite"><FileProgress {...importProgress} /></div> : null}
                                     {importResult ? (
                                         <div role="status">
                                             <Notice status={importResult.errors.length || importResult.skipped || !importResult.imported ? 'warning' : 'success'} isDismissible={false}>

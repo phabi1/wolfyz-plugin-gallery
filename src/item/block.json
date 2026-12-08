@@ -1,0 +1,26 @@
+{
+	"$schema": "https://schemas.wp.org/trunk/block.json",
+	"apiVersion": 3,
+	"name": "wolf-gallery/item",
+	"version": "0.1.0",
+	"title": "Item de galerie",
+	"category": "widgets",
+	"icon": "format-image",
+	"description": "Une photo ou une vidéo choisie dans un album de la galerie.",
+	"textdomain": "wolf-gallery",
+	"attributes": {
+		"albumId": { "type": "number", "default": 0 },
+		"itemId": { "type": "number", "default": 0 },
+		"showTitle": { "type": "boolean", "default": true },
+		"showDescription": { "type": "boolean", "default": true }
+	},
+	"supports": {
+		"html": false,
+		"align": [ "wide", "full" ],
+		"color": { "text": true, "background": true },
+		"spacing": { "margin": true, "padding": true }
+	},
+	"editorScript": "file:./index.js",
+	"style": "file:./style-index.css",
+	"render": "file:./render.php"
+}

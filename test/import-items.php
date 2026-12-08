@@ -111,7 +111,7 @@ namespace {
     try {
         $entityManager = new ImportTestEntityManager();
         $itemRepository = $entityManager->items;
-        $import = new \Wolf\Gallery\UseCase\ImportItemsUseCase($entityManager);
+        $import = new \Wolf\Gallery\UseCase\ImportItemsUseCase($entityManager, new \Wolf\Gallery\MediaStorage());
 
         $result = $import->execute(['album_id' => 999]);
         checkImport(is_wp_error($result) && $result->get_error_code() === 'wolf_gallery_album_not_found', 'Missing album');

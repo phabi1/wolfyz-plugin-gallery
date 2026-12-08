@@ -30,11 +30,11 @@ class Api implements ContainerAwareInterface
     {
         $albumController = $this->getContainer()->get('wolf-gallery.controller.album');
         $itemController = $this->getContainer()->get('wolf-gallery.controller.item');
-        $albumBlock = $this->getContainer()->get('wolf-gallery.blocks.albums');
+        $blocks = $this->getContainer()->get('wolf-gallery.blocks');
 
         register_rest_route('wolf-gallery/v1', '/albums/(?P<album_id>\d+)/items/batch', [
             'methods' => 'GET',
-            'callback' => [$albumBlock, 'loadItems'],
+            'callback' => [$blocks, 'loadItems'],
             'permission_callback' => '__return_true',
             'args' => [
                 'offset' => [

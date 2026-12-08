@@ -43,8 +43,13 @@ namespace {
             if ($key === 'wolf.use-case.bus') {
                 return $this->import;
             }
-            if ($key === 'wolf-gallery.repository.album') {
-                return new ImportControllerTestAlbumRepository();
+            if ($key === 'wolf.entity.manager') {
+                return new class {
+                    public function getRepository($name)
+                    {
+                        return $name === 'wolf-gallery.album' ? new ImportControllerTestAlbumRepository() : null;
+                    }
+                };
             }
             throw new \RuntimeException('Unexpected service requested');
         }

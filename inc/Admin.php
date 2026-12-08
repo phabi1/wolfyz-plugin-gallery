@@ -70,6 +70,7 @@ class Admin
             'nonce' => wp_create_nonce('wp_rest'),
             'zipMaxBytes' => wp_max_upload_size(),
             'photoMaxBytes' => min(wp_max_upload_size(), 25 * 1024 * 1024),
+            'videoMaxBytes' => wp_max_upload_size(),
         ]);
     }
 

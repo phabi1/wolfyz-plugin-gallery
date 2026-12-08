@@ -7,6 +7,9 @@ use Wolf\Gallery\MediaStorage;
 
 class ItemController extends EntityController
 {
+    private const VIDEO_EXTENSIONS = ['mp4', 'm4v', 'mov', 'webm', 'ogv'];
+    private const PHOTO_MAX_BYTES = 25 * 1024 * 1024;
+
     protected $entityName = 'wolf-gallery.item';
 
     public function importPermissionsCheck($request)
@@ -35,7 +38,6 @@ class ItemController extends EntityController
                 'file_path' => $path,
             ]);
         } catch (\Throwable $exception) {
-            var_dump($exception->getMessage());
             return new \WP_Error('wolf_gallery_import_failed', 'Impossible de traiter cette archive.', ['status' => 500]);
         }
     }
@@ -43,7 +45,7 @@ class ItemController extends EntityController
     public function uploadPhotoAction($request)
     {
         $albumId = (int) $request->get_param('album_id');
-        $albums = $this->getService('wolf-gallery.repository.album');
+        $albums = $this->getService('wolf.entity.manager')->getRepository('wolf-gallery.album');
         if (!$albums->findById($albumId)) {
             return new \WP_Error('wolf_gallery_album_not_found', 'Album introuvable.', ['status' => 404]);
         }
@@ -51,19 +53,26 @@ class ItemController extends EntityController
         $file = $request->get_file_params()['file'] ?? [];
         if (($file['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK ||
             !is_string($file['tmp_name'] ?? null) || !is_uploaded_file($file['tmp_name'])) {
-            return new \WP_Error('wolf_gallery_upload_failed', 'Le transfert de la photo a echoue.', ['status' => 400]);
+            return new \WP_Error('wolf_gallery_upload_failed', 'Le transfert du fichier a echoue.', ['status' => 400]);
         }
 
         $name = sanitize_file_name(is_string($file['name'] ?? null) ? $file['name'] : '');
         $size = filesize($file['tmp_name']);
-        if (!$name || $size === false || $size > min(25 * 1024 * 1024, wp_max_upload_size())) {
-            return new \WP_Error('wolf_gallery_media_size', 'La photo depasse la taille autorisee.', ['status' => 400]);
-        }
         $fileType = wp_check_filetype_and_ext($file['tmp_name'], $name, get_allowed_mime_types());
         $mime = (new \finfo(FILEINFO_MIME_TYPE))->file($file['tmp_name']);
-        if (!$fileType['type'] || strpos($fileType['type'], 'image/') !== 0 ||
-            !is_string($mime) || strpos($mime, 'image/') !== 0) {
-            return new \WP_Error('wolf_gallery_media_type', 'Le contenu du fichier n\'est pas une photo autorisee.', ['status' => 400]);
+        $extension = strtolower(pathinfo($name, PATHINFO_EXTENSION));
+        $isPhoto = is_string($fileType['type']) && strpos($fileType['type'], 'image/') === 0
+            && is_string($mime) && strpos($mime, 'image/') === 0;
+        $isVideo = in_array($extension, self::VIDEO_EXTENSIONS, true)
+            && is_string($fileType['type']) && strpos($fileType['type'], 'video/') === 0
+            && is_string($mime) && strpos($mime, 'video/') === 0;
+        if (!$name || (!$isPhoto && !$isVideo)) {
+            return new \WP_Error('wolf_gallery_media_type', 'Le contenu du fichier n\'est pas une photo ou une video autorisee.', ['status' => 400]);
+        }
+
+        $maxSize = $isPhoto ? min(self::PHOTO_MAX_BYTES, wp_max_upload_size()) : wp_max_upload_size();
+        if ($size === false || $size > $maxSize) {
+            return new \WP_Error('wolf_gallery_media_size', 'Le fichier depasse la taille autorisee.', ['status' => 400]);
         }
 
         $media = (new MediaStorage())->store($file['tmp_name'], $name, $albumId);
@@ -71,7 +80,11 @@ class ItemController extends EntityController
             return $media;
         }
 
-        return ['media_url' => $media['url'], 'thumbnail_url' => $media['url']];
+        return [
+            'media_url' => $media['url'],
+            'thumbnail_url' => $isPhoto ? $media['url'] : '',
+            'item_type' => $isPhoto ? 'photo' : 'video',
+        ];
     }
 
     public function deleteUploadedPhotoAction($request)

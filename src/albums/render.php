@@ -1,15 +1,8 @@
 <?php
-
-use Wolf\Core\Plugin;
 /**
- * PHP file to use when rendering the block type on the server to show on the front end.
+ * Server rendering of the wolf-gallery/albums block.
  *
- * The following variables are exposed to the file:
- *     $attributes (array): The block attributes.
- *     $content (string): The block default content.
- *     $block (WP_Block): The block instance.
- *
- * @see https://github.com/WordPress/gutenberg/blob/trunk/docs/reference-guides/block-api/block-metadata.md#render
+ * @var array $attributes Block attributes.
  */
 
-echo (Plugin::getContainer()->get('wolf-gallery.blocks.albums'))->render($attributes);
+echo \Wolf\Core\Plugin::getContainer()->get('wolf-gallery.blocks')->renderAlbums($attributes);
