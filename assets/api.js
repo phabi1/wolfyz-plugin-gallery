@@ -15,15 +15,15 @@
 
 	// apiFetch is fetch-based and can't report upload progress: uploads go
 	// through XMLHttpRequest, with the same nonce and error shape.
-	function upload( path, body, options ) {
+	function send( method, url, body, headers, options ) {
 		const { onProgress, signal } = options || {};
 		return new Promise( ( resolve, reject ) => {
 			const xhr = new window.XMLHttpRequest();
-			xhr.open( 'POST', apiBase + path );
+			xhr.open( method, url );
 			xhr.setRequestHeader( 'Accept', 'application/json' );
-			if ( config.nonce ) {
-				xhr.setRequestHeader( 'X-WP-Nonce', config.nonce );
-			}
+			Object.keys( headers ).forEach( ( name ) =>
+				xhr.setRequestHeader( name, headers[ name ] )
+			);
 			if ( onProgress ) {
 				xhr.upload.onprogress = ( event ) => {
 					onProgress(
@@ -42,9 +42,16 @@
 					resolve( data );
 					return;
 				}
+				// WordPress errors carry "message", the files service "error.message"
+				const message =
+					data &&
+					( data.message || ( data.error && data.error.message ) );
 				reject(
-					data && data.message
-						? data
+					message
+						? {
+								code: data.code || 'wolf_gallery_upload_failed',
+								message,
+							}
 						: {
 								code: 'wolf_gallery_upload_failed',
 								message:
@@ -75,6 +82,16 @@
 			}
 			xhr.send( body );
 		} );
+	}
+
+	function upload( path, body, options ) {
+		return send(
+			'POST',
+			apiBase + path,
+			body,
+			config.nonce ? { 'X-WP-Nonce': config.nonce } : {},
+			options
+		);
 	}
 
 	window.WolfGalleryApi = {
@@ -117,14 +134,31 @@
 				} ),
 			} );
 		},
+		// The file goes straight from the browser to the files service, with
+		// a URL presigned by WordPress for this album and content type.
 		uploadPhoto( albumId, file, options ) {
-			const body = new FormData();
-			body.append( 'file', file );
-			return upload(
-				'/albums/' + albumId + '/items/upload',
-				body,
-				options
-			);
+			return request( '/albums/' + albumId + '/items/upload-url', {
+				method: 'POST',
+				data: { filename: file.name, size: file.size },
+			} ).then( ( target ) => {
+				if ( options && options.signal && options.signal.aborted ) {
+					throw {
+						code: 'wolf_gallery_aborted',
+						message: 'Envoi annulé.',
+					};
+				}
+				return send(
+					'PUT',
+					target.upload_url,
+					file,
+					{ 'Content-Type': target.content_type },
+					options
+				).then( () => ( {
+					media_url: target.media_url,
+					thumbnail_url: target.thumbnail_url,
+					item_type: target.item_type,
+				} ) );
+			} );
 		},
 		deletePhoto( albumId, mediaUrl ) {
 			return request( '/albums/' + albumId + '/items/upload', {

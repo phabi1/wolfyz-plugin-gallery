@@ -58,12 +58,13 @@ class Api implements ContainerAwareInterface
             'permission_callback' => [$itemController, 'importPermissionsCheck'],
         ]);
 
+        register_rest_route('wolf-gallery/v1', '/albums/(?P<album_id>\d+)/items/upload-url', [
+            'methods' => 'POST',
+            'callback' => [$itemController, 'uploadUrlAction'],
+            'permission_callback' => [$itemController, 'importPermissionsCheck'],
+        ]);
+
         register_rest_route('wolf-gallery/v1', '/albums/(?P<album_id>\d+)/items/upload', [
-            [
-                'methods' => 'POST',
-                'callback' => [$itemController, 'uploadPhotoAction'],
-                'permission_callback' => [$itemController, 'importPermissionsCheck'],
-            ],
             [
                 'methods' => 'DELETE',
                 'callback' => [$itemController, 'deleteUploadedPhotoAction'],

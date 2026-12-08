@@ -65,12 +65,14 @@ class Admin
             WOLF_GALLERY_PLUGIN_VERSION
         );
 
+        $files = \Wolf\Gallery\Files\FilesClient::fromConfig();
         wp_localize_script('wolf-gallery-api', 'WolfGalleryAdmin', [
             'restBase' => esc_url_raw(rest_url('wolf-gallery/v1')),
             'nonce' => wp_create_nonce('wp_rest'),
             'zipMaxBytes' => wp_max_upload_size(),
-            'photoMaxBytes' => min(wp_max_upload_size(), 25 * 1024 * 1024),
-            'videoMaxBytes' => wp_max_upload_size(),
+            // Photos and videos go to the files service, not through PHP uploads
+            'photoMaxBytes' => min(MediaStorage::PHOTO_MAX_BYTES, $files->maxBytes()),
+            'videoMaxBytes' => $files->maxBytes(),
         ]);
     }
 

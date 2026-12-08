@@ -32,6 +32,9 @@ class ImportItemsUseCase implements UseCaseInterface
         if (!$this->albums->findById($albumId)) {
             return new \WP_Error('wolf_gallery_album_not_found', 'Album introuvable.', ['status' => 404]);
         }
+        if (!$this->mediaStorage->files()->isConfigured()) {
+            return \Wolf\Gallery\Files\FilesClient::notConfigured();
+        }
         if (!class_exists(\ZipArchive::class)) {
             return new \WP_Error('wolf_gallery_zip_unavailable', 'Le support ZIP est indisponible.', ['status' => 503]);
         }
@@ -155,7 +158,7 @@ class ImportItemsUseCase implements UseCaseInterface
             if ($title === '') {
                 $title = 'Media';
             }
-            $storedMedia = $this->mediaStorage->store($temporary, $name, $albumId);
+            $storedMedia = $this->mediaStorage->store($temporary, $name, $albumId, $fileType['type']);
             if (is_wp_error($storedMedia)) {
                 return $storedMedia;
             }
@@ -175,7 +178,7 @@ class ImportItemsUseCase implements UseCaseInterface
             return true;
         } catch (\Throwable $exception) {
             if ($storedMedia) {
-                $this->mediaStorage->deletePath($storedMedia['path']);
+                $this->mediaStorage->delete($storedMedia['key']);
             }
             return new \WP_Error('wolf_gallery_import_failed', 'Impossible d\'ajouter ce media a l\'album.');
         } finally {

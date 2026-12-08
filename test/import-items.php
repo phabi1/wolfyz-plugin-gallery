@@ -6,6 +6,7 @@ namespace {
         exit;
     }
     require getenv('WOLF_GALLERY_WP_LOAD') ?: '/var/www/html/wp-load.php';
+    require __DIR__ . '/FakeFilesClient.php';
 
     class ImportTestAlbumRepository extends \Wolf\Gallery\Entity\Repository\AlbumRepository
     {
@@ -111,7 +112,11 @@ namespace {
     try {
         $entityManager = new ImportTestEntityManager();
         $itemRepository = $entityManager->items;
-        $import = new \Wolf\Gallery\UseCase\ImportItemsUseCase($entityManager, new \Wolf\Gallery\MediaStorage());
+        $files = new GalleryTestFilesClient();
+        $import = new \Wolf\Gallery\UseCase\ImportItemsUseCase($entityManager, new \Wolf\Gallery\MediaStorage($files));
+        $unconfigured = new \Wolf\Gallery\UseCase\ImportItemsUseCase($entityManager, new \Wolf\Gallery\MediaStorage(new GalleryTestFilesClient(false)));
+        $result = $unconfigured->execute(['album_id' => 7, 'file_path' => archiveFixture(['a.png' => 'x'])]);
+        checkImport(is_wp_error($result) && $result->get_error_code() === 'wolf_gallery_files_not_configured', 'Files service required');
 
         $result = $import->execute(['album_id' => 999]);
         checkImport(is_wp_error($result) && $result->get_error_code() === 'wolf_gallery_album_not_found', 'Missing album');
@@ -159,21 +164,23 @@ namespace {
         checkImport($result['skipped'] === 2 && count($result['errors']) === 1, 'Partial report');
         checkImport($itemRepository->created[0]['album_id'] === 7 && $itemRepository->created[0]['item_type'] === 'photo', 'Album and type');
         checkImport($itemRepository->created[0]['sort_order'] === 5, 'Imported media appended');
-        $uploads = wp_upload_dir();
         $mediaUrl = $itemRepository->created[0]['media_url'];
-        $mediaPath = trailingslashit($uploads['basedir']) . 'wolf-gallery/7/' . basename(rawurldecode(parse_url($mediaUrl, PHP_URL_PATH)));
-        $uploadedFiles[] = $mediaPath;
-        checkImport(strpos($mediaUrl, trailingslashit($uploads['baseurl']) . 'wolf-gallery/7/') === 0 && is_file($mediaPath), 'Media stored outside the WordPress library');
+        $key = substr($mediaUrl, strlen('https://files.test/gallery/'));
+        checkImport(strpos($key, 'albums/7/') === 0 && isset($files->objects[$key]), 'Media stored in the files service');
+        checkImport($files->objects[$key]['body'] === $image && $files->objects[$key]['content_type'] === 'image/png', 'Stored content and type');
         checkImport($itemRepository->created[0]['thumbnail_url'] === $mediaUrl, 'Photo thumbnail uses original media');
-        checkImport((new \Wolf\Gallery\MediaStorage())->deleteUploaded($mediaUrl, 7) === true && !is_file($mediaPath), 'Uploaded media can be cleaned up');
+        checkImport((new \Wolf\Gallery\MediaStorage($files))->deleteUploaded($mediaUrl, 7) === true && !isset($files->objects[$key]), 'Uploaded media can be cleaned up');
 
-        $directory = trailingslashit($uploads['basedir']) . 'wolf-gallery/7';
-        $filesBeforeFailure = glob($directory . '/*') ?: [];
+        $objectsBeforeFailure = $files->objects;
         $itemRepository->fail = true;
         $result = $import->execute(['album_id' => 7, 'file_path' => archiveFixture(['failed.png' => $image])]);
         checkImport($result['imported'] === 0 && count($result['errors']) === 1, 'Persistence error reported');
-        checkImport((glob($directory . '/*') ?: []) === $filesBeforeFailure, 'Failed item file cleaned up');
-        echo "OK: $checks ZIP import checks with uploads-directory storage.\n";
+        checkImport($files->objects === $objectsBeforeFailure, 'Failed item object cleaned up');
+        $itemRepository->fail = false;
+        $files->failPut = true;
+        $result = $import->execute(['album_id' => 7, 'file_path' => archiveFixture(['refused.png' => $image])]);
+        checkImport($result['imported'] === 0 && count($result['errors']) === 1, 'Files service error reported');
+        echo "OK: $checks ZIP import checks with files service storage.\n";
     } finally {
         foreach ($uploadedFiles as $file) {
             if (is_file($file)) {

@@ -62,26 +62,61 @@ docker compose -f ../../../../docker/docker-compose.yml exec -T wordpress \
 	php /var/www/html/wp-content/plugins/wolf-gallery/test/blocks.php
 ```
 
+## Media storage (files service)
+
+Photos and videos are stored in the public `gallery` bucket of the Wolfzy
+files service, under `albums/{album_id}/{random}-{filename}`, and served from
+it (`https://<files>/gallery/albums/...`). The browser uploads them directly:
+WordPress checks the name, type and size (`POST /albums/{id}/items/upload-url`)
+and returns a URL presigned for 15 minutes that only accepts the expected
+`Content-Type`; nothing goes through the PHP upload limits of the site. The ZIP
+import stays on the WordPress side, which sends each extracted media to the
+bucket. Media stored before in `wp-content/uploads/wolf-gallery` keep their
+URLs.
+
+Configuration, as `wp-config.php` constants (or environment variables of the
+same names):
+
+```php
+define('WOLF_GALLERY_FILES_SERVER', 'https://files.example.com');   // public URL
+define('WOLF_GALLERY_FILES_BUCKET', 'gallery');
+define('WOLF_GALLERY_FILES_KEY_ID', 'FK...');
+define('WOLF_GALLERY_FILES_SECRET', '...');
+// Optional: URL WordPress itself uses (Docker: http://files)
+define('WOLF_GALLERY_FILES_INTERNAL_SERVER', 'http://files');
+// Optional: storage.max_object_size of the service (default 100 MiB)
+define('WOLF_GALLERY_FILES_MAX_BYTES', 100 * 1024 * 1024);
+```
+
+On the files service: `bin/console bucket:create gallery --public` and
+`bin/console key:create wordpress --bucket=gallery` (key id and secret go into
+the constants). `http.cors_allowed_origins` must accept the site origin (the
+browser sends `PUT` requests). Without configuration, uploads and imports
+answer 503.
+
+`inc/Files/Signer.php` is a copy of `App\Security\Signer` of the files
+application: keep them identical.
+
 ## Multiple files
 
 The "Plusieurs fichiers" tab of the item dialog (the default one) sends several
-photos and videos one after another, each through the upload endpoint, then
+photos and videos one after another, each straight to the files service, then
 creates its item, titled after the file name. One progress bar counts the
 items done ("12 / 40"), another shows the bytes of the current file. A file
 that is rejected (format, size) or fails is listed and the batch goes on;
 "Arrêter" aborts the current upload and keeps the items already created.
-Limits: 25 MiB per photo, the WordPress/PHP upload size per video. The ZIP
+Limits: 25 MiB per photo, the object size of the files service per video. The ZIP
 import also shows the upload progress of the archive.
 
 ## ZIP Import
 
 The item dialog accepts photo file uploads, video links or a ZIP containing
 photos and videos, including files in subdirectories. Imported files are stored
-under `wp-content/uploads/wolf-gallery/{album_id}` and added to the current album;
+in the `gallery` bucket of the files service and added to the current album;
 they do not create WordPress media-library entries. Titles come from filenames.
 
-Individual photos use the gallery upload endpoint and are stored in the same
-album-specific directory. Existing photos can be kept or replaced while editing.
+Individual photos are uploaded to the same bucket and album prefix. Existing
+photos can be kept or replaced while editing.
 A newly uploaded photo is removed if saving its gallery item fails. Video links
 must use HTTP or HTTPS.
 
@@ -107,5 +142,5 @@ docker compose -f ../../../../docker/docker-compose.yml exec -T wordpress \
 	php /var/www/html/wp-content/plugins/wolf-gallery/test/import-items.php
 ```
 
-These checks use temporary archives, simulated album persistence and the
-WordPress uploads directory. Imported test files are removed afterwards.
+These checks use temporary archives, simulated album persistence and an
+in-memory files service (`test/FakeFilesClient.php`).
